@@ -4,6 +4,7 @@ from typing import Literal
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
+from livekit import api
 from faster_whisper import WhisperModel
 import argostranslate.translate
 
@@ -38,6 +39,20 @@ def synthesize(text: str, language: str) -> bytes:
         if proc.returncode:
             raise RuntimeError(proc.stderr.decode("utf-8", "ignore")[-800:])
         return Path(out.name).read_bytes()
+
+
+class RoomTokenRequest(BaseModel):
+    room: str = Field(min_length=3, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    identity: str = Field(min_length=3, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")
+    display_name: str = Field(min_length=1, max_length=80)
+
+@app.post("/v1/rooms/token")
+async def room_token(body: RoomTokenRequest):
+    key = os.getenv("LIVEKIT_API_KEY", "devkey")
+    secret = os.getenv("LIVEKIT_API_SECRET", "devsecret-change-this-before-exposing")
+    url = os.getenv("LIVEKIT_PUBLIC_URL", "ws://localhost:7880")
+    token = api.AccessToken(key, secret).with_identity(body.identity).with_name(body.display_name).with_ttl(__import__("datetime").timedelta(minutes=10)).with_grants(api.VideoGrants(room_join=True, room=body.room, can_publish=True, can_subscribe=True, can_publish_data=True))
+    return {"token": token.to_jwt(), "url": url, "room": body.room, "identity": body.identity}
 
 class TranslateRequest(BaseModel):
     text: str = Field(min_length=1, max_length=4000)
