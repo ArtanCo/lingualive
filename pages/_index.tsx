@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Room, RoomEvent, Track, type RemoteTrack, type RemoteTrackPublication, type RemoteParticipant } from 'livekit-client';
+import { postLivekitToken } from '../endpoints/livekit-token_POST.schema';
 import styles from './_index.module.css';
 
 export default function Home() {
@@ -12,6 +14,57 @@ export default function Home() {
   const [dub, setDub] = useState(true);
   const [original, setOriginal] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [liveStatus, setLiveStatus] = useState<'idle'|'connecting'|'live'|'demo'|'error'>('idle');
+  const [liveMessage, setLiveMessage] = useState('Waiting to connect');
+  const [roomName] = useState(() => {
+    if (typeof window !== 'undefined') return new URLSearchParams(window.location.search).get('room') || 'll-' + Math.random().toString(36).slice(2,10);
+    return 'll-preview';
+  });
+  const liveRoomRef = useRef<Room|null>(null);
+  const localVideoRef = useRef<HTMLVideoElement|null>(null);
+  const remoteVideoRef = useRef<HTMLVideoElement|null>(null);
+  const remoteAudioRef = useRef<HTMLAudioElement|null>(null);
+
+  useEffect(() => {
+    if (!room || !consent) return;
+    let cancelled = false;
+    let current: Room | null = null;
+    const start = async () => {
+      setLiveStatus('connecting');
+      setLiveMessage('Preparing secure media connection…');
+      try {
+        const identity = 'guest-' + Math.random().toString(36).slice(2,10);
+        const credentials = await postLivekitToken({ room: roomName, identity, displayName: myLanguage === 'Persian' ? 'Persian guest' : 'English guest' });
+        if (cancelled) return;
+        current = new Room({ adaptiveStream: true, dynacast: true });
+        liveRoomRef.current = current;
+        current.on(RoomEvent.TrackSubscribed, (track: RemoteTrack, _publication: RemoteTrackPublication, _participant: RemoteParticipant) => {
+          if (track.kind === Track.Kind.Video && remoteVideoRef.current) track.attach(remoteVideoRef.current);
+          if (track.kind === Track.Kind.Audio && remoteAudioRef.current) track.attach(remoteAudioRef.current);
+        });
+        current.on(RoomEvent.TrackUnsubscribed, (track: RemoteTrack) => track.detach());
+        current.on(RoomEvent.Disconnected, () => { if (!cancelled) { setLiveStatus('demo'); setLiveMessage('Call disconnected · preview controls only'); } });
+        await current.connect(credentials.url, credentials.token);
+        if (cancelled) { await current.disconnect(); return; }
+        await current.localParticipant.setCameraEnabled(camera);
+        await current.localParticipant.setMicrophoneEnabled(mic);
+        const videoPublication = Array.from(current.localParticipant.videoTrackPublications.values()).find(p => p.track);
+        if (videoPublication?.track && localVideoRef.current) videoPublication.track.attach(localVideoRef.current);
+        setLiveStatus('live');
+        setLiveMessage('Encrypted media connection active · no speech translation service connected');
+      } catch (e) {
+        if (cancelled) return;
+        const message = e instanceof Error ? e.message : 'Live connection could not be established';
+        setLiveStatus(message.includes('credentials') || message.includes('503') ? 'demo' : 'error');
+        setLiveMessage(message);
+      }
+    };
+    void start();
+    return () => { cancelled = true; if (current) void current.disconnect(); liveRoomRef.current = null; };
+  }, [room, consent, roomName, myLanguage]);
+
+  useEffect(() => { const r=liveRoomRef.current; if(r && r.state==='connected') void r.localParticipant.setMicrophoneEnabled(mic).catch(()=>{}); }, [mic]);
+  useEffect(() => { const r=liveRoomRef.current; if(r && r.state==='connected') void r.localParticipant.setCameraEnabled(camera).catch(()=>{}); }, [camera]);
 
   return <main className={styles.app}>
     <header className={styles.nav}>
@@ -22,34 +75,35 @@ export default function Home() {
       <div className={styles.heroCopy}>
         <div className={styles.eyebrow}><span className={styles.spark}>✦</span> LANGUAGE SHOULD NEVER BE A WALL</div>
         <h1>Speak naturally.<br/><em>Understand</em> instantly.</h1>
-        <p className={styles.lead}>A video call where everyone speaks their own language. LinguaLive translates and voices the conversation as it happens.</p>
-        <div className={styles.heroActions}><button className={styles.primary} onClick={()=>setLobby(true)}>Start a demo call <span>↗</span></button><button className={styles.secondary} onClick={()=>document.getElementById('how')?.scrollIntoView({behavior:'smooth'})}>See how it works <span>↓</span></button></div>
+        <p className={styles.lead}>A video call where everyone speaks their own language. LinguaLive is being built to translate and voice conversations in real time.</p>
+        <div className={styles.heroActions}><button className={styles.primary} onClick={()=>setLobby(true)}>Start a call <span>↗</span></button><button className={styles.secondary} onClick={()=>document.getElementById('how')?.scrollIntoView({behavior:'smooth'})}>See how it works <span>↓</span></button></div>
         <div className={styles.trust}><span className={styles.avatarStack}><b>م</b><b>J</b><b>A</b></span><span><strong>Made for real conversations</strong><small>Persian ↔ English · More languages coming</small></span></div>
       </div>
       <div className={styles.visual}>
         <div className={`${styles.orbit} ${styles.orbitOne}`}/><div className={`${styles.orbit} ${styles.orbitTwo}`}/>
         <div className={styles.callCard}>
-          <div className={styles.callTop}><span className={styles.liveDot}/> LIVE TRANSLATION <span className={styles.callTime}>00:18</span></div>
+          <div className={styles.callTop}><span className={styles.liveDot}/> LIVE TRANSLATION <span className={styles.callTime}>Preview</span></div>
           <div className={styles.people}>
-            <div className={`${styles.person} ${styles.personA}`}><div className={styles.personGlow}/><div className={styles.portrait}><span>م</span></div><div className={styles.personLabel}><b>Maryam</b><small>فارسی · Original</small></div></div>
-            <div className={`${styles.person} ${styles.personB}`}><div className={styles.personGlow}/><div className={styles.portrait}><span>J</span></div><div className={styles.personLabel}><b>James</b><small>English · Dubbed</small></div></div>
+            <div className={`${styles.person} ${styles.personA}`}><div className={styles.personGlow}/><div className={styles.portrait}><span>م</span></div><div className={styles.personLabel}><b>Persian speaker</b><small>فارسی · Original</small></div></div>
+            <div className={`${styles.person} ${styles.personB}`}><div className={styles.personGlow}/><div className={styles.portrait}><span>J</span></div><div className={styles.personLabel}><b>English speaker</b><small>English · Target</small></div></div>
           </div>
-          <div className={styles.translation}><div className={styles.transHead}><span className={styles.soundIcon}>♫</span><span><b>Translated voice</b><small>Persian → English</small></span><span className={styles.wave}><i/><i/><i/><i/><i/><i/><i/><i/></span></div><p>“It’s wonderful to finally meet you.<br/>I’ve heard so much about your work.”</p></div>
+          <div className={styles.translation}><div className={styles.transHead}><span className={styles.soundIcon}>♫</span><span><b>Translated voice</b><small>Speech pipeline planned</small></span><span className={styles.wave}><i/><i/><i/><i/><i/><i/><i/><i/></span></div><p>Live speech recognition, translation and synthesized dubbing are being integrated.</p></div>
           <div className={styles.miniControls}><span>◉</span><span>▣</span><span className={styles.activeControl}>♫</span><span>•••</span><span className={styles.endCall}>☎</span></div>
         </div>
         <div className={styles.floatTag}><span>✦</span> Your voice, their language</div>
       </div>
-      <div className={styles.bottomStrip}><span><b>01</b> <strong>Natural voice</strong><small>Not robotic subtitles</small></span><span><b>02</b> <strong>Two-way understanding</strong><small>Both sides feel heard</small></span><span><b>03</b> <strong>Face-to-face</strong><small>Connection stays human</small></span></div>
+      <div className={styles.bottomStrip}><span><b>01</b> <strong>Natural voice</strong><small>Designed for spoken translation</small></span><span><b>02</b> <strong>Two-way understanding</strong><small>Persian ↔ English</small></span><span><b>03</b> <strong>Face-to-face</strong><small>Connection stays human</small></span></div>
     </section> : lobby ? <section className={styles.lobby}>
-      <div className={styles.lobbyCard}><div className={styles.eyebrow}>BEFORE YOU CONNECT</div><h2>Make it <em>your</em> conversation.</h2><p className={styles.lobbyIntro}>Choose the languages for this demo and review how audio is handled.</p><div className={styles.languageRow}><label><span>You speak</span><select value={myLanguage} onChange={e=>setMyLanguage(e.target.value)}><option>Persian</option><option>English</option></select></label><span className={styles.swap}>↔</span><label><span>They speak</span><select value={theirLanguage} onChange={e=>setTheirLanguage(e.target.value)}><option>English</option><option>Persian</option></select></label></div><div className={styles.consentBox}><b>Privacy & demo notice</b><p>This preview simulates the call and translated audio. No real peer connection or speech processing is active yet. In a live version, audio would be processed by configured speech services.</p><label className={styles.consentCheck}><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> I understand this is a simulated demo.</label></div><div className={styles.lobbyActions}><button className={styles.secondary} onClick={()=>setLobby(false)}>Back</button><button className={styles.primary} disabled={!consent || myLanguage===theirLanguage} onClick={()=>{setLobby(false);setRoom(true)}}>Enter demo room ↗</button></div>{myLanguage===theirLanguage&&<small className={styles.validation}>Choose two different languages to continue.</small>}</div>
+      <div className={styles.lobbyCard}><div className={styles.eyebrow}>BEFORE YOU CONNECT</div><h2>Make it <em>your</em> conversation.</h2><p className={styles.lobbyIntro}>Choose your languages and consent to connecting camera and microphone.</p><div className={styles.languageRow}><label><span>You speak</span><select value={myLanguage} onChange={e=>setMyLanguage(e.target.value)}><option>Persian</option><option>English</option></select></label><span className={styles.swap}>↔</span><label><span>They speak</span><select value={theirLanguage} onChange={e=>setTheirLanguage(e.target.value)}><option>English</option><option>Persian</option></select></label></div><div className={styles.consentBox}><b>Privacy & connection notice</b><p>When LiveKit credentials are connected, the app requests camera and microphone permission and establishes a WebRTC room. Media is routed through your configured LiveKit service. Speech transcription, translation and dubbed audio are not active yet.</p><label className={styles.consentCheck}><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> I consent to camera/microphone access and understand translation is not enabled.</label></div><div className={styles.lobbyActions}><button className={styles.secondary} onClick={()=>setLobby(false)}>Back</button><button className={styles.primary} disabled={!consent || myLanguage===theirLanguage} onClick={()=>{setLobby(false);setRoom(true)}}>Connect to room ↗</button></div>{myLanguage===theirLanguage&&<small className={styles.validation}>Choose two different languages to continue.</small>}</div>
     </section> : <section className={styles.room}>
-      <div className={styles.roomHeader}><div><div className={styles.eyebrow}>DEMO ROOM <span className={styles.demoBadge}>SIMULATED</span></div><h2>Persian <span>↔</span> English</h2></div><button className={styles.invite} onClick={()=>{setCopied(true);setTimeout(()=>setCopied(false),2200)}}>{copied?'✓ Invite copied':'↗ Invite a friend'}</button></div>
-      <div className={styles.roomGrid}><div className={styles.videoTile}><div className={`${styles.tilePortrait} ${styles.self}`}><span>م</span></div><div className={styles.tileName}><span className={styles.liveDot}/> You · Persian <small>{mic?'Mic on':'Muted'}</small></div><span className={styles.tileBadge}>YOU</span></div><div className={`${styles.videoTile} ${styles.guest}`}><div className={`${styles.tilePortrait} ${styles.guestPortrait}`}><span>J</span></div><div className={styles.tileName}>James · English <small>Connected</small></div><span className={styles.guestTag}>INVITED</span></div></div>
-      <div className={styles.translationBar}><div><span className={styles.soundIcon}>♫</span><span><b>Live dubbing</b><small>{dub?'Persian → English · English → Persian':'Translation paused'}</small></span></div><div className={styles.wave}><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/></div><span className={styles.simulated}>DEMO AUDIO</span></div>
-      <div className={styles.controls}><button className={!mic?styles.controlOff:styles.control} onClick={()=>setMic(!mic)}>{mic?'🎙':'🔇'}<small>{mic?'Mute':'Unmute'}</small></button><button className={!camera?styles.controlOff:styles.control} onClick={()=>setCamera(!camera)}>{camera?'▣':'▧'}<small>{camera?'Camera':'Camera off'}</small></button><button className={dub?styles.controlActive:styles.control} onClick={()=>setDub(!dub)}>♫<small>{dub?'Dub on':'Dub off'}</small></button><button className={original?styles.controlActive:styles.control} onClick={()=>setOriginal(!original)}>◖<small>{original?'Original audio':'Hear original'}</small></button><button className={styles.hangup} onClick={()=>setRoom(false)}>☎<small>End call</small></button></div>
-      <p className={styles.demoNote}>Prototype preview: call media and translated audio are simulated. Live peer-to-peer video and open-source speech models are the next integration milestone.</p>
+      <div className={styles.roomHeader}><div><div className={styles.eyebrow}>VIDEO ROOM <span className={styles.demoBadge}>{liveStatus==='live'?'LIVEKIT CONNECTED':liveStatus==='connecting'?'CONNECTING':liveStatus==='error'?'CONNECTION ERROR':'SIMULATED / NOT CONNECTED'}</span></div><h2>{myLanguage} <span>↔</span> {theirLanguage}</h2></div><button className={styles.invite} onClick={async()=>{const link=window.location.origin+'/?room='+encodeURIComponent(roomName);try{await navigator.clipboard.writeText(link);setCopied(true)}catch{setLiveMessage('Invite link: '+link);setCopied(false)} }}>{copied?'✓ Invite copied':'↗ Invite a friend'}</button></div>
+      <div className={styles.connectionBanner}>{liveStatus==='live'?'LiveKit media is connected. Translation engine is not configured.':liveStatus==='connecting'?'Requesting secure room token and connecting media…':liveMessage}</div>
+      <div className={styles.roomGrid}><div className={styles.videoTile}><video ref={localVideoRef} autoPlay playsInline muted className={styles.liveVideo}/>{liveStatus!=='live'&&<div className={`${styles.tilePortrait} ${styles.self}`}><span>م</span></div>}<div className={styles.tileName}><span className={styles.liveDot}/> You · {myLanguage} <small>{mic?'Mic on':'Muted'}</small></div><span className={styles.tileBadge}>YOU</span></div><div className={`${styles.videoTile} ${styles.guest}`}><video ref={remoteVideoRef} autoPlay playsInline className={styles.liveVideo}/>{liveStatus!=='live'&&<div className={`${styles.tilePortrait} ${styles.guestPortrait}`}><span>J</span></div>}<div className={styles.tileName}>Guest · {theirLanguage}<small>{liveStatus==='live'?'Waiting for other participant':'Not connected'}</small></div><span className={styles.guestTag}>{liveStatus==='live'?'ROOM':'SHARE LINK'}</span></div></div><audio ref={remoteAudioRef} autoPlay/>
+      <div className={styles.translationBar}><div><span className={styles.soundIcon}>♫</span><span><b>Translation engine</b><small>{dub?'Not configured · dubbing unavailable':'Translation paused'}</small></span></div><div className={styles.wave}><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/></div><span className={styles.simulated}>NOT CONNECTED</span></div>
+      <div className={styles.controls}><button className={!mic?styles.controlOff:styles.control} onClick={()=>setMic(!mic)}>{mic?'🎙':'🔇'}<small>{mic?'Mute':'Unmute'}</small></button><button className={!camera?styles.controlOff:styles.control} onClick={()=>setCamera(!camera)}>{camera?'▣':'▧'}<small>{camera?'Camera':'Camera off'}</small></button><button className={dub?styles.controlActive:styles.control} onClick={()=>setDub(!dub)}>♫<small>{dub?'Dub on':'Dub off'}</small></button><button className={original?styles.controlActive:styles.control} onClick={()=>setOriginal(!original)}>◖<small>{original?'Original audio':'Hear original'}</small></button><button className={styles.hangup} onClick={()=>{setRoom(false);setLiveStatus('idle')}}>☎<small>End call</small></button></div>
+      <p className={styles.demoNote}>Room signaling and real-time media use LiveKit when credentials are connected. Translation and voice cloning/dubbing are deliberately not simulated as working features.</p>
     </section>}
-    <section className={styles.how} id="how"><div className={styles.eyebrow}>A NEW KIND OF CONVERSATION</div><h2>Two languages.<br/><em>One connection.</em></h2><div className={styles.steps}><article><span>01</span><h3>Start a call</h3><p>Invite anyone with a simple link. No language lessons, no awkward pauses.</p></article><article><span>02</span><h3>Speak your way</h3><p>Talk in Persian. Your words are translated and voiced naturally in English.</p></article><article><span>03</span><h3>Feel understood</h3><p>Hear their words in your language and keep the conversation flowing.</p></article></div></section>
-    <footer className={styles.footer}><a className={styles.brand} href="#top"><span className={styles.brandMark}>ll</span><span>lingua<span className={styles.brandAccent}>live</span></span></a><span>Built to bring people closer. <small>© LinguaLive · Prototype</small></span><span className={styles.footerStatus}><i/> Translation engine: not connected</span></footer>
+    <section className={styles.how} id="how"><div className={styles.eyebrow}>A NEW KIND OF CONVERSATION</div><h2>Two languages.<br/><em>One connection.</em></h2><div className={styles.steps}><article><span>01</span><h3>Start a call</h3><p>Create a room and invite someone with its private room link.</p></article><article><span>02</span><h3>Speak your way</h3><p>The planned speech pipeline transcribes, translates and synthesizes speech.</p></article><article><span>03</span><h3>Feel understood</h3><p>Hear translated speech while keeping the original audio available.</p></article></div></section>
+    <footer className={styles.footer}><a className={styles.brand} href="#top"><span className={styles.brandMark}>ll</span><span>lingua<span className={styles.brandAccent}>live</span></span></a><span>Built to bring people closer. <small>© LinguaLive · MVP</small></span><span className={styles.footerStatus}><i/> {liveStatus==='live'?'LiveKit connected · Translation pending':'Translation engine: not connected'}</span></footer>
   </main>;
 }
