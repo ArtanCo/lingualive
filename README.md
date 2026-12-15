@@ -24,3 +24,10 @@ This repository is being initialized alongside the Floot UI prototype. The curre
 ## Next milestone
 
 Bring the React prototype source into this repository, then implement the backend adapter interfaces and a real LiveKit test call. Verify model and dataset licenses before selecting production inference components.
+
+
+## Current integration status
+- LiveKit WebRTC room client and server-side short-lived access-token endpoint are implemented in the Floot prototype.
+- Camera/microphone publishing and invite-by-room-link are wired when LiveKit Cloud credentials are securely connected.
+- Speech-to-text, translation and translated TTS/dubbing remain explicitly unconnected; the UI does not claim these work.
+- Set `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET` only in Floot's secure service connection. Never commit secrets.
