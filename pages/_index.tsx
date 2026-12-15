@@ -14,6 +14,8 @@ export default function Home() {
   const [dub, setDub] = useState(true);
   const [original, setOriginal] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [remoteVideoActive, setRemoteVideoActive] = useState(false);
+  const [localVideoActive, setLocalVideoActive] = useState(false);
   const [liveStatus, setLiveStatus] = useState<'idle'|'connecting'|'live'|'demo'|'error'>('idle');
   const [liveMessage, setLiveMessage] = useState('Waiting to connect');
   const [roomName] = useState(() => {
@@ -39,17 +41,17 @@ export default function Home() {
         current = new Room({ adaptiveStream: true, dynacast: true });
         liveRoomRef.current = current;
         current.on(RoomEvent.TrackSubscribed, (track: RemoteTrack, _publication: RemoteTrackPublication, _participant: RemoteParticipant) => {
-          if (track.kind === Track.Kind.Video && remoteVideoRef.current) track.attach(remoteVideoRef.current);
+          if (track.kind === Track.Kind.Video && remoteVideoRef.current) { track.attach(remoteVideoRef.current); setRemoteVideoActive(true); }
           if (track.kind === Track.Kind.Audio && remoteAudioRef.current) track.attach(remoteAudioRef.current);
         });
-        current.on(RoomEvent.TrackUnsubscribed, (track: RemoteTrack) => track.detach());
+        current.on(RoomEvent.TrackUnsubscribed, (track: RemoteTrack) => { track.detach(); if (track.kind === Track.Kind.Video) setRemoteVideoActive(false); });
         current.on(RoomEvent.Disconnected, () => { if (!cancelled) { setLiveStatus('demo'); setLiveMessage('Call disconnected · preview controls only'); } });
         await current.connect(credentials.url, credentials.token);
         if (cancelled) { await current.disconnect(); return; }
         await current.localParticipant.setCameraEnabled(camera);
         await current.localParticipant.setMicrophoneEnabled(mic);
         const videoPublication = Array.from(current.localParticipant.videoTrackPublications.values()).find(p => p.track);
-        if (videoPublication?.track && localVideoRef.current) videoPublication.track.attach(localVideoRef.current);
+        if (videoPublication?.track && localVideoRef.current) { videoPublication.track.attach(localVideoRef.current); setLocalVideoActive(true); }
         setLiveStatus('live');
         setLiveMessage('Encrypted media connection active · no speech translation service connected');
       } catch (e) {
@@ -98,7 +100,7 @@ export default function Home() {
     </section> : <section className={styles.room}>
       <div className={styles.roomHeader}><div><div className={styles.eyebrow}>VIDEO ROOM <span className={styles.demoBadge}>{liveStatus==='live'?'LIVEKIT CONNECTED':liveStatus==='connecting'?'CONNECTING':liveStatus==='error'?'CONNECTION ERROR':'SIMULATED / NOT CONNECTED'}</span></div><h2>{myLanguage} <span>↔</span> {theirLanguage}</h2></div><button className={styles.invite} onClick={async()=>{const link=window.location.origin+'/?room='+encodeURIComponent(roomName);try{await navigator.clipboard.writeText(link);setCopied(true)}catch{setLiveMessage('Invite link: '+link);setCopied(false)} }}>{copied?'✓ Invite copied':'↗ Invite a friend'}</button></div>
       <div className={styles.connectionBanner}>{liveStatus==='live'?'LiveKit media is connected. Translation engine is not configured.':liveStatus==='connecting'?'Requesting secure room token and connecting media…':liveMessage}</div>
-      <div className={styles.roomGrid}><div className={styles.videoTile}><video ref={localVideoRef} autoPlay playsInline muted className={styles.liveVideo}/>{liveStatus!=='live'&&<div className={`${styles.tilePortrait} ${styles.self}`}><span>م</span></div>}<div className={styles.tileName}><span className={styles.liveDot}/> You · {myLanguage} <small>{mic?'Mic on':'Muted'}</small></div><span className={styles.tileBadge}>YOU</span></div><div className={`${styles.videoTile} ${styles.guest}`}><video ref={remoteVideoRef} autoPlay playsInline className={styles.liveVideo}/>{liveStatus!=='live'&&<div className={`${styles.tilePortrait} ${styles.guestPortrait}`}><span>J</span></div>}<div className={styles.tileName}>Guest · {theirLanguage}<small>{liveStatus==='live'?'Waiting for other participant':'Not connected'}</small></div><span className={styles.guestTag}>{liveStatus==='live'?'ROOM':'SHARE LINK'}</span></div></div><audio ref={remoteAudioRef} autoPlay/>
+      <div className={styles.roomGrid}><div className={styles.videoTile}><video ref={localVideoRef} autoPlay playsInline muted className={localVideoActive?styles.liveVideo:styles.liveVideoHidden}/>{!localVideoActive&&<div className={`${styles.tilePortrait} ${styles.self}`}><span>م</span></div>}<div className={styles.tileName}><span className={styles.liveDot}/> You · {myLanguage} <small>{mic?'Mic on':'Muted'}</small></div><span className={styles.tileBadge}>YOU</span></div><div className={`${styles.videoTile} ${styles.guest}`}><video ref={remoteVideoRef} autoPlay playsInline className={remoteVideoActive?styles.liveVideo:styles.liveVideoHidden}/>{!remoteVideoActive&&<div className={`${styles.tilePortrait} ${styles.guestPortrait}`}><span>J</span></div>}<div className={styles.tileName}>Guest · {theirLanguage}<small>{liveStatus==='live'?'Waiting for other participant':'Not connected'}</small></div><span className={styles.guestTag}>{liveStatus==='live'?'ROOM':'SHARE LINK'}</span></div></div><audio ref={remoteAudioRef} autoPlay/>
       <div className={styles.translationBar}><div><span className={styles.soundIcon}>♫</span><span><b>Translation engine</b><small>{dub?'Not configured · dubbing unavailable':'Translation paused'}</small></span></div><div className={styles.wave}><i/><i/><i/><i/><i/><i/><i/><i/><i/><i/></div><span className={styles.simulated}>NOT CONNECTED</span></div>
       <div className={styles.controls}><button className={!mic?styles.controlOff:styles.control} onClick={()=>setMic(!mic)}>{mic?'🎙':'🔇'}<small>{mic?'Mute':'Unmute'}</small></button><button className={!camera?styles.controlOff:styles.control} onClick={()=>setCamera(!camera)}>{camera?'▣':'▧'}<small>{camera?'Camera':'Camera off'}</small></button><button className={dub?styles.controlActive:styles.control} onClick={()=>setDub(!dub)}>♫<small>{dub?'Dub on':'Dub off'}</small></button><button className={original?styles.controlActive:styles.control} onClick={()=>setOriginal(!original)}>◖<small>{original?'Original audio':'Hear original'}</small></button><button className={styles.hangup} onClick={()=>{setRoom(false);setLiveStatus('idle')}}>☎<small>End call</small></button></div>
       <p className={styles.demoNote}>Room signaling and real-time media use LiveKit when credentials are connected. Translation and voice cloning/dubbing are deliberately not simulated as working features.</p>
