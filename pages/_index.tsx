@@ -22,6 +22,7 @@ export default function Home() {
   const [lastTranscript, setLastTranscript] = useState('');
   const speechSocketRef = useRef<WebSocket|null>(null);
   const translatedPlayerRef = useRef<HTMLAudioElement|null>(null);
+  const dubRef = useRef(dub);
   const [roomName] = useState(() => {
     if (typeof window !== 'undefined') return new URLSearchParams(window.location.search).get('room') || 'll-' + Math.random().toString(36).slice(2,10);
     return 'll-preview';
@@ -71,7 +72,7 @@ export default function Home() {
             if (payload.type === 'translation') {
               setLastTranscript(payload.transcript || '');
               setLastTranslation(payload.translation || '');
-              if (payload.audio_base64 && dub) {
+              if (payload.audio_base64 && dubRef.current) {
                 if (!translatedPlayerRef.current) translatedPlayerRef.current = new Audio();
                 translatedPlayerRef.current.src = 'data:audio/wav;base64,' + payload.audio_base64;
                 void translatedPlayerRef.current.play().catch(() => setLiveMessage('Translation ready · tap the page once to enable audio playback'));
@@ -120,7 +121,7 @@ export default function Home() {
   useEffect(() => { const r=liveRoomRef.current; if(r && r.state==='connected') void r.localParticipant.setCameraEnabled(camera).catch(()=>{}); }, [camera]);
   useEffect(() => { if (typeof window !== 'undefined') window.localStorage.setItem('lingualive-server-url', backendUrl); }, [backendUrl]);
   useEffect(() => { if (remoteAudioRef.current) remoteAudioRef.current.muted = !original; }, [original]);
-  useEffect(() => { if (!dub && translatedPlayerRef.current) translatedPlayerRef.current.pause(); }, [dub]);
+  useEffect(() => { dubRef.current = dub; if (!dub && translatedPlayerRef.current) translatedPlayerRef.current.pause(); }, [dub]);
 
   return <main className={styles.app}>
     <header className={styles.nav}>
