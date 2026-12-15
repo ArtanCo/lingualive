@@ -1,33 +1,42 @@
 # LinguaLive
 
-A Persian ↔ English real-time interpreted video-call MVP concept, built for founder demos and investor validation.
+A self-hostable Persian ↔ English interpreted video-call prototype.
 
-## Current status
+## Architecture (open-source-first)
 
-This repository is being initialized alongside the Floot UI prototype. The current demo interface is simulated: it does not yet provide real peer-to-peer video, speech recognition, machine translation, or synthesized dubbing.
+- **Video/media:** self-hosted LiveKit OSS WebRTC server (Apache-2.0).
+- **Speech recognition:** faster-whisper (MIT software license; verify model-weight terms separately).
+- **Translation:** Argos Translate with separately installed Persian ↔ English language packages. The installer fails loudly if a direction is unavailable; each package license and quality must be checked before commercial use.
+- **Speech synthesis:** Piper runtime with separately selected voice models. Every voice's MODEL_CARD/dataset license must be checked independently.
+- **Orchestration:** Python FastAPI, WebSocket and Docker Compose.
+- **No hosted AI inference keys or metered AI tokens are required.**
 
-## Planned architecture
+## Repository
 
-- WebRTC media transport (LiveKit)
-- Streaming speech-to-text adapter (evaluate faster-whisper)
-- Translation adapter (license-verified Persian/English model)
-- Text-to-speech adapter for natural dubbed audio
-- Server-side orchestration; never expose provider credentials in client code
+- `infra/`: LiveKit + Redis + speech service Docker Compose configuration.
+- `services/speech/`: STT, translation, TTS, room-token endpoint and WebSocket pipeline.
+- `pages/`: browser client prototype.
 
-## Product goals
+## Run your own backend
 
-- Persian (fa) ↔ English (en)
-- Two-way speech translation and natural voice dubbing
-- Original-audio toggle, mute, camera, invite and call controls
-- Clear privacy/consent and simulated-vs-live indicators
+See [infra/README.md](infra/README.md) and [docs/OPEN_SOURCE_STACK.md](docs/OPEN_SOURCE_STACK.md).
 
-## Next milestone
+Quick start on a Linux host with Docker Compose:
 
-Bring the React prototype source into this repository, then implement the backend adapter interfaces and a real LiveKit test call. Verify model and dataset licenses before selecting production inference components.
+1. Copy `.env.example` to `.env` and change all sample secrets.
+2. Install license-cleared Argos packages and Piper voice files in the persistent model volume.
+3. Start with `docker compose -f infra/docker-compose.yml up --build -d`.
+4. Put the public HTTPS/WSS backend URL into the app's pre-call lobby.
+5. Check `/health` on port 8000.
 
+## Current implementation status
 
-## Current integration status
-- LiveKit WebRTC room client and server-side short-lived access-token endpoint are implemented in the Floot prototype.
-- Camera/microphone publishing and invite-by-room-link are wired when LiveKit Cloud credentials are securely connected.
-- Speech-to-text, translation and translated TTS/dubbing remain explicitly unconnected; the UI does not claim these work.
-- Set `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET` only in Floot's secure service connection. Never commit secrets.
+- Browser room client connects to a self-hosted LiveKit URL and obtains a short-lived token from the Python API.
+- Browser can forward local microphone audio to the speech WebSocket in short recordings and play translated audio returned by the pipeline.
+- FastAPI implements upload STT, translation, TTS, an end-to-end file pipeline and chunked WebSocket processing.
+- This is an early prototype, not a production simultaneous interpreter. Chunked transcription adds several seconds of delay; audio routing, concurrency, echo cancellation, interruption handling, authentication, rate limiting, monitoring and real-device QA remain before public release.
+- The repository does not include downloaded model weights or voice data.
+
+## Security and commercial-use gate
+
+Never expose LiveKit API secrets in the browser or commit them. Replace development secrets, use TLS/WSS, restrict CORS, add authentication and room authorization, and define audio retention/deletion controls before public launch. Preserve notices/attribution for every model and voice; software licenses do not automatically grant rights to downloaded weights or datasets.
