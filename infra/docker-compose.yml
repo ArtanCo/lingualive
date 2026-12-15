@@ -1,0 +1,34 @@
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: [redis_data:/data]
+  livekit:
+    image: livekit/livekit-server:latest
+    restart: unless-stopped
+    command: ["--config", "/etc/livekit.yaml"]
+    volumes: ["./livekit.yaml:/etc/livekit.yaml:ro"]
+    ports: ["7880:7880", "7881:7881", "7882:7882/udp"]
+    depends_on: [redis]
+  speech:
+    build: ../services/speech
+    restart: unless-stopped
+    env_file: [../.env]
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      MODEL_DEVICE: ${MODEL_DEVICE:-cpu}
+      WHISPER_MODEL: ${WHISPER_MODEL:-small}
+      ARGOS_PACKAGE_DIR: /models/argos
+      PIPER_VOICE_FA: ${PIPER_VOICE_FA:-/models/piper/fa_IR-amir-medium.onnx}
+      PIPER_VOICE_EN: ${PIPER_VOICE_EN:-/models/piper/en_US-lessac-medium.onnx}
+    volumes: ["model_data:/models"]
+    ports: ["8000:8000"]
+    depends_on: [redis]
+    deploy:
+      resources:
+        reservations:
+          devices: []
+volumes:
+  redis_data:
+  model_data:
