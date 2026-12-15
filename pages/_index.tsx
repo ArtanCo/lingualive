@@ -37,7 +37,7 @@ export default function Home() {
       try {
         const identity = 'guest-' + Math.random().toString(36).slice(2,10);
         if (!backendUrl.trim()) throw new Error('Enter your self-hosted LinguaLive server URL in the lobby first.');
-        const apiBase = backendUrl.trim().replace(/\\/$/, '');
+        const apiBase = backendUrl.trim().replace(/\/+$/, '');
         const tokenResponse = await fetch(apiBase + '/v1/rooms/token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room: roomName, identity, display_name: myLanguage === 'Persian' ? 'Persian guest' : 'English guest' }) });
         if (!tokenResponse.ok) throw new Error('Self-hosted server token request failed (' + tokenResponse.status + '). Check server URL and CORS.');
         const credentials = await tokenResponse.json() as { url: string; token: string };
