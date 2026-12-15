@@ -1,7 +1,7 @@
 import io, os, tempfile, subprocess, wave
 from pathlib import Path
 from typing import Literal
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile, WebSocket, WebSocketDisconnect, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from livekit import api
@@ -87,7 +87,7 @@ def translate(body: TranslateRequest):
 @app.post("/v1/synthesize")
 def tts(text: str = Form(..., min_length=1, max_length=2000), language: Literal["fa", "en"] = Form(...)):
     try:
-        return __import__("fastapi").responses.Response(content=synthesize(text, language), media_type="audio/wav")
+        return Response(content=synthesize(text, language), media_type="audio/wav")
     except (RuntimeError, subprocess.TimeoutExpired) as e:
         raise HTTPException(503, str(e))
 
