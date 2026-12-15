@@ -8,7 +8,7 @@ export default function Home() {
   const [consent, setConsent] = useState(false);
   const [myLanguage, setMyLanguage] = useState('Persian');
   const [theirLanguage, setTheirLanguage] = useState('English');
-  const [backendUrl, setBackendUrl] = useState('');
+  const [backendUrl, setBackendUrl] = useState(() => typeof window !== 'undefined' ? window.localStorage.getItem('lingualive-server-url') || '' : '');
   const [mic, setMic] = useState(true);
   const [camera, setCamera] = useState(true);
   const [dub, setDub] = useState(true);
@@ -71,6 +71,7 @@ export default function Home() {
 
   useEffect(() => { const r=liveRoomRef.current; if(r && r.state==='connected') void r.localParticipant.setMicrophoneEnabled(mic).catch(()=>{}); }, [mic]);
   useEffect(() => { const r=liveRoomRef.current; if(r && r.state==='connected') void r.localParticipant.setCameraEnabled(camera).catch(()=>{}); }, [camera]);
+  useEffect(() => { if (typeof window !== 'undefined') window.localStorage.setItem('lingualive-server-url', backendUrl); }, [backendUrl]);
 
   return <main className={styles.app}>
     <header className={styles.nav}>
