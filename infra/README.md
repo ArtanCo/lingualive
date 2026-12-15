@@ -5,7 +5,7 @@ This stack uses the open-source LiveKit server, Redis, and a Python speech servi
 ## Start
 
 1. Install Docker Engine + Compose on a Linux host.
-2. Copy the repo's `.env.example` to `.env`; replace the LiveKit dev secret and configure the public URL.
+2. Copy the repo's `.env.example` to `.env`; replace the LiveKit dev secret in BOTH `.env` and `infra/livekit.yaml` so token signing and the media server match. Configure the public URL.
 3. Put compatible Piper voice files under the Docker volume `model_data` (or mount a host directory in compose); verify each voice's MODEL_CARD and dataset license before commercial use.
 4. Install Argos Translate language packages for both `fa->en` and `en->fa`. The app intentionally returns 503 until both routes are installed and licensed for your use.
 5. Run `docker compose -f infra/docker-compose.yml up --build -d`.
