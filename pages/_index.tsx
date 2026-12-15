@@ -3,6 +3,10 @@ import styles from './_index.module.css';
 
 export default function Home() {
   const [room, setRoom] = useState(false);
+  const [lobby, setLobby] = useState(false);
+  const [consent, setConsent] = useState(false);
+  const [myLanguage, setMyLanguage] = useState('Persian');
+  const [theirLanguage, setTheirLanguage] = useState('English');
   const [mic, setMic] = useState(true);
   const [camera, setCamera] = useState(true);
   const [dub, setDub] = useState(true);
@@ -14,12 +18,12 @@ export default function Home() {
       <a className={styles.brand} href="#top"><span className={styles.brandMark}>ll</span><span>lingua<span className={styles.brandAccent}>live</span></span></a>
       <div className={styles.navRight}><span className={styles.pill}><i/> Private beta</span><button className={styles.avatar}>S</button></div>
     </header>
-    {!room ? <section className={styles.home} id="top">
+    {!room && !lobby ? <section className={styles.home} id="top">
       <div className={styles.heroCopy}>
         <div className={styles.eyebrow}><span className={styles.spark}>✦</span> LANGUAGE SHOULD NEVER BE A WALL</div>
         <h1>Speak naturally.<br/><em>Understand</em> instantly.</h1>
         <p className={styles.lead}>A video call where everyone speaks their own language. LinguaLive translates and voices the conversation as it happens.</p>
-        <div className={styles.heroActions}><button className={styles.primary} onClick={()=>setRoom(true)}>Start a demo call <span>↗</span></button><button className={styles.secondary} onClick={()=>document.getElementById('how')?.scrollIntoView({behavior:'smooth'})}>See how it works <span>↓</span></button></div>
+        <div className={styles.heroActions}><button className={styles.primary} onClick={()=>setLobby(true)}>Start a demo call <span>↗</span></button><button className={styles.secondary} onClick={()=>document.getElementById('how')?.scrollIntoView({behavior:'smooth'})}>See how it works <span>↓</span></button></div>
         <div className={styles.trust}><span className={styles.avatarStack}><b>م</b><b>J</b><b>A</b></span><span><strong>Made for real conversations</strong><small>Persian ↔ English · More languages coming</small></span></div>
       </div>
       <div className={styles.visual}>
@@ -36,6 +40,8 @@ export default function Home() {
         <div className={styles.floatTag}><span>✦</span> Your voice, their language</div>
       </div>
       <div className={styles.bottomStrip}><span><b>01</b> <strong>Natural voice</strong><small>Not robotic subtitles</small></span><span><b>02</b> <strong>Two-way understanding</strong><small>Both sides feel heard</small></span><span><b>03</b> <strong>Face-to-face</strong><small>Connection stays human</small></span></div>
+    </section> : lobby ? <section className={styles.lobby}>
+      <div className={styles.lobbyCard}><div className={styles.eyebrow}>BEFORE YOU CONNECT</div><h2>Make it <em>your</em> conversation.</h2><p className={styles.lobbyIntro}>Choose the languages for this demo and review how audio is handled.</p><div className={styles.languageRow}><label><span>You speak</span><select value={myLanguage} onChange={e=>setMyLanguage(e.target.value)}><option>Persian</option><option>English</option></select></label><span className={styles.swap}>↔</span><label><span>They speak</span><select value={theirLanguage} onChange={e=>setTheirLanguage(e.target.value)}><option>English</option><option>Persian</option></select></label></div><div className={styles.consentBox}><b>Privacy & demo notice</b><p>This preview simulates the call and translated audio. No real peer connection or speech processing is active yet. In a live version, audio would be processed by configured speech services.</p><label className={styles.consentCheck}><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> I understand this is a simulated demo.</label></div><div className={styles.lobbyActions}><button className={styles.secondary} onClick={()=>setLobby(false)}>Back</button><button className={styles.primary} disabled={!consent || myLanguage===theirLanguage} onClick={()=>{setLobby(false);setRoom(true)}}>Enter demo room ↗</button></div>{myLanguage===theirLanguage&&<small className={styles.validation}>Choose two different languages to continue.</small>}</div>
     </section> : <section className={styles.room}>
       <div className={styles.roomHeader}><div><div className={styles.eyebrow}>DEMO ROOM <span className={styles.demoBadge}>SIMULATED</span></div><h2>Persian <span>↔</span> English</h2></div><button className={styles.invite} onClick={()=>{setCopied(true);setTimeout(()=>setCopied(false),2200)}}>{copied?'✓ Invite copied':'↗ Invite a friend'}</button></div>
       <div className={styles.roomGrid}><div className={styles.videoTile}><div className={`${styles.tilePortrait} ${styles.self}`}><span>م</span></div><div className={styles.tileName}><span className={styles.liveDot}/> You · Persian <small>{mic?'Mic on':'Muted'}</small></div><span className={styles.tileBadge}>YOU</span></div><div className={`${styles.videoTile} ${styles.guest}`}><div className={`${styles.tilePortrait} ${styles.guestPortrait}`}><span>J</span></div><div className={styles.tileName}>James · English <small>Connected</small></div><span className={styles.guestTag}>INVITED</span></div></div>
